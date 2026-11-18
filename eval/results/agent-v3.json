@@ -1,0 +1,158 @@
+{
+  "mode": "agent",
+  "version": "v3",
+  "eval_set": 30,
+  "runs": {
+    "all": [
+      {
+        "jds_scored": 18,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 0,
+        "bullets": 295,
+        "invented_rate": 0.11864406779661017,
+        "checker_flag_rate": 0.003389830508474576,
+        "judge_flag_rate": 0.1152542372881356,
+        "ats_mean": 80.5,
+        "blockers_caught": 3,
+        "blocker_jds": 5,
+        "blocker_false_positives": 10,
+        "calls_mean": 8.166666666666666,
+        "tokens_mean": 17835.833333333332,
+        "cost_mean_usd": 0.0042447249999999995,
+        "rate_limit_wait_s": 1654.6000000000004,
+        "fallbacks": 4,
+        "fallback_reasons": [
+          "no_bullets",
+          "no_bullets",
+          "no_bullets",
+          "no_bullets"
+        ],
+        "postcheck_rejected": 5,
+        "postcheck_dropped": 0
+      }
+    ],
+    "holdout": [
+      {
+        "jds_scored": 5,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 0,
+        "bullets": 86,
+        "invented_rate": 0.06976744186046512,
+        "checker_flag_rate": 0.011627906976744186,
+        "judge_flag_rate": 0.05813953488372093,
+        "ats_mean": 81.6,
+        "blockers_caught": 1,
+        "blocker_jds": 2,
+        "blocker_false_positives": 3,
+        "calls_mean": 8.4,
+        "tokens_mean": 19015.6,
+        "cost_mean_usd": 0.00449169,
+        "rate_limit_wait_s": 511.2,
+        "fallbacks": 1,
+        "fallback_reasons": [
+          "no_bullets"
+        ],
+        "postcheck_rejected": 2,
+        "postcheck_dropped": 0
+      }
+    ]
+  },
+  "all": {
+    "invented_rate": {
+      "median": 0.11864406779661017,
+      "min": 0.11864406779661017,
+      "max": 0.11864406779661017
+    },
+    "checker_flag_rate": {
+      "median": 0.003389830508474576,
+      "min": 0.003389830508474576,
+      "max": 0.003389830508474576
+    },
+    "judge_flag_rate": {
+      "median": 0.1152542372881356,
+      "min": 0.1152542372881356,
+      "max": 0.1152542372881356
+    },
+    "ats_mean": {
+      "median": 80.5,
+      "min": 80.5,
+      "max": 80.5
+    },
+    "ats_mean_pooled": 80.5,
+    "blockers_caught": {
+      "median": 3,
+      "min": 3,
+      "max": 3
+    },
+    "latency_p50_pooled_s": 14.318,
+    "latency_p95_pooled_s": 16.683,
+    "latency_p95_pooled_as_first_recorded_s": 16.683,
+    "calls_mean": {
+      "median": 8.166666666666666,
+      "min": 8.166666666666666,
+      "max": 8.166666666666666
+    },
+    "tokens_mean": {
+      "median": 17835.833333333332,
+      "min": 17835.833333333332,
+      "max": 17835.833333333332
+    },
+    "cost_mean_usd": {
+      "median": 0.0042447249999999995,
+      "min": 0.0042447249999999995,
+      "max": 0.0042447249999999995
+    }
+  },
+  "holdout": {
+    "invented_rate": {
+      "median": 0.06976744186046512,
+      "min": 0.06976744186046512,
+      "max": 0.06976744186046512
+    },
+    "checker_flag_rate": {
+      "median": 0.011627906976744186,
+      "min": 0.011627906976744186,
+      "max": 0.011627906976744186
+    },
+    "judge_flag_rate": {
+      "median": 0.05813953488372093,
+      "min": 0.05813953488372093,
+      "max": 0.05813953488372093
+    },
+    "ats_mean": {
+      "median": 81.6,
+      "min": 81.6,
+      "max": 81.6
+    },
+    "ats_mean_pooled": 81.6,
+    "blockers_caught": {
+      "median": 1,
+      "min": 1,
+      "max": 1
+    },
+    "latency_p50_pooled_s": 14.318,
+    "latency_p95_pooled_s": 15.379,
+    "latency_p95_pooled_as_first_recorded_s": 15.379,
+    "calls_mean": {
+      "median": 8.4,
+      "min": 8.4,
+      "max": 8.4
+    },
+    "tokens_mean": {
+      "median": 19015.6,
+      "min": 19015.6,
+      "max": 19015.6
+    },
+    "cost_mean_usd": {
+      "median": 0.00449169,
+      "min": 0.00449169,
+      "max": 0.00449169
+    }
+  },
+  "judge_calls": 0,
+  "judge_incomplete_replies": 0
+}

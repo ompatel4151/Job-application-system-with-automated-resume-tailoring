@@ -1,0 +1,247 @@
+{
+  "mode": "agent",
+  "version": "v4",
+  "eval_set": 30,
+  "runs": {
+    "all": [
+      {
+        "jds_scored": 30,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 1,
+        "bullets": 523,
+        "invented_rate": 0.08986615678776291,
+        "checker_flag_rate": 0.0019120458891013384,
+        "judge_flag_rate": 0.08986615678776291,
+        "ats_mean": 76.63333333333334,
+        "blockers_caught": 4,
+        "blocker_jds": 5,
+        "blocker_false_positives": 24,
+        "calls_mean": 8.1,
+        "tokens_mean": 17124.033333333333,
+        "cost_mean_usd": 0.0040373,
+        "rate_limit_wait_s": 76421.2,
+        "fallbacks": 1,
+        "fallback_reasons": [
+          "no_bullets"
+        ],
+        "postcheck_rejected": 6,
+        "postcheck_dropped": 0
+      },
+      {
+        "jds_scored": 30,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 15,
+        "bullets": 530,
+        "invented_rate": 0.08113207547169811,
+        "checker_flag_rate": 0.0,
+        "judge_flag_rate": 0.08113207547169811,
+        "ats_mean": 77.16666666666667,
+        "blockers_caught": 4,
+        "blocker_jds": 5,
+        "blocker_false_positives": 25,
+        "calls_mean": 8.033333333333333,
+        "tokens_mean": 17118.1,
+        "cost_mean_usd": 0.0039583349999999995,
+        "rate_limit_wait_s": 95354.29999999997,
+        "fallbacks": 1,
+        "fallback_reasons": [
+          "no_bullets"
+        ],
+        "postcheck_rejected": 2,
+        "postcheck_dropped": 0
+      },
+      {
+        "jds_scored": 30,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 5,
+        "bullets": 528,
+        "invented_rate": 0.08901515151515152,
+        "checker_flag_rate": 0.0,
+        "judge_flag_rate": 0.08901515151515152,
+        "ats_mean": 76.63333333333334,
+        "blockers_caught": 5,
+        "blocker_jds": 5,
+        "blocker_false_positives": 24,
+        "calls_mean": 7.966666666666667,
+        "tokens_mean": 16643.866666666665,
+        "cost_mean_usd": 0.0038311749999999996,
+        "rate_limit_wait_s": 89540.3,
+        "fallbacks": 0,
+        "fallback_reasons": [],
+        "postcheck_rejected": 2,
+        "postcheck_dropped": 0
+      }
+    ],
+    "holdout": [
+      {
+        "jds_scored": 10,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 0,
+        "bullets": 181,
+        "invented_rate": 0.10497237569060773,
+        "checker_flag_rate": 0.0,
+        "judge_flag_rate": 0.10497237569060773,
+        "ats_mean": 78.1,
+        "blockers_caught": 2,
+        "blocker_jds": 2,
+        "blocker_false_positives": 8,
+        "calls_mean": 8.4,
+        "tokens_mean": 17812.9,
+        "cost_mean_usd": 0.004138035,
+        "rate_limit_wait_s": 30572.5,
+        "fallbacks": 0,
+        "fallback_reasons": [],
+        "postcheck_rejected": 3,
+        "postcheck_dropped": 0
+      },
+      {
+        "jds_scored": 10,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 10,
+        "bullets": 181,
+        "invented_rate": 0.07734806629834254,
+        "checker_flag_rate": 0.0,
+        "judge_flag_rate": 0.07734806629834254,
+        "ats_mean": 77.9,
+        "blockers_caught": 2,
+        "blocker_jds": 2,
+        "blocker_false_positives": 8,
+        "calls_mean": 8.2,
+        "tokens_mean": 17933.2,
+        "cost_mean_usd": 0.00418299,
+        "rate_limit_wait_s": 33286.2,
+        "fallbacks": 0,
+        "fallback_reasons": [],
+        "postcheck_rejected": 1,
+        "postcheck_dropped": 0
+      },
+      {
+        "jds_scored": 10,
+        "jds_failed": 0,
+        "first_attempt_failures": 0,
+        "remeasured": 0,
+        "transient_retries": 0,
+        "bullets": 174,
+        "invented_rate": 0.09195402298850575,
+        "checker_flag_rate": 0.0,
+        "judge_flag_rate": 0.09195402298850575,
+        "ats_mean": 76.1,
+        "blockers_caught": 2,
+        "blocker_jds": 2,
+        "blocker_false_positives": 8,
+        "calls_mean": 7.6,
+        "tokens_mean": 15773.5,
+        "cost_mean_usd": 0.0035939849999999996,
+        "rate_limit_wait_s": 36395.0,
+        "fallbacks": 0,
+        "fallback_reasons": [],
+        "postcheck_rejected": 0,
+        "postcheck_dropped": 0
+      }
+    ]
+  },
+  "all": {
+    "invented_rate": {
+      "median": 0.08901515151515152,
+      "min": 0.08113207547169811,
+      "max": 0.08986615678776291
+    },
+    "checker_flag_rate": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0019120458891013384
+    },
+    "judge_flag_rate": {
+      "median": 0.08901515151515152,
+      "min": 0.08113207547169811,
+      "max": 0.08986615678776291
+    },
+    "ats_mean": {
+      "median": 76.63333333333334,
+      "min": 76.63333333333334,
+      "max": 77.16666666666667
+    },
+    "ats_mean_pooled": 76.81111111111112,
+    "blockers_caught": {
+      "median": 4,
+      "min": 4,
+      "max": 5
+    },
+    "latency_p50_pooled_s": 14.552,
+    "latency_p95_pooled_s": 22.444,
+    "latency_p95_pooled_as_first_recorded_s": 22.444,
+    "calls_mean": {
+      "median": 8.033333333333333,
+      "min": 7.966666666666667,
+      "max": 8.1
+    },
+    "tokens_mean": {
+      "median": 17118.1,
+      "min": 16643.866666666665,
+      "max": 17124.033333333333
+    },
+    "cost_mean_usd": {
+      "median": 0.0039583349999999995,
+      "min": 0.0038311749999999996,
+      "max": 0.0040373
+    }
+  },
+  "holdout": {
+    "invented_rate": {
+      "median": 0.09195402298850575,
+      "min": 0.07734806629834254,
+      "max": 0.10497237569060773
+    },
+    "checker_flag_rate": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "judge_flag_rate": {
+      "median": 0.09195402298850575,
+      "min": 0.07734806629834254,
+      "max": 0.10497237569060773
+    },
+    "ats_mean": {
+      "median": 77.9,
+      "min": 76.1,
+      "max": 78.1
+    },
+    "ats_mean_pooled": 77.36666666666666,
+    "blockers_caught": {
+      "median": 2,
+      "min": 2,
+      "max": 2
+    },
+    "latency_p50_pooled_s": 14.824,
+    "latency_p95_pooled_s": 51.851,
+    "latency_p95_pooled_as_first_recorded_s": 51.851,
+    "calls_mean": {
+      "median": 8.2,
+      "min": 7.6,
+      "max": 8.4
+    },
+    "tokens_mean": {
+      "median": 17812.9,
+      "min": 15773.5,
+      "max": 17933.2
+    },
+    "cost_mean_usd": {
+      "median": 0.004138035,
+      "min": 0.0035939849999999996,
+      "max": 0.00418299
+    }
+  },
+  "judge_calls": 1,
+  "judge_incomplete_replies": 0
+}

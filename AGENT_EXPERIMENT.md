@@ -1,5 +1,9 @@
 # Grounded tailoring agent: pre-registered experiment
 
+**Result (2026-11-17): the agent failed rules 1, 2, 4 and 6, so plain mode
+stays the default and the agent stays behind `TAILOR_MODE`.** See "The
+decision" at the end of section 10. The status below is the plan as written.
+
 **Status: plan approved 2026-10-25 with every recommendation in section 9
 (D1 Pinecone, D2 private data gitignored, D3 you supply the JDs, D4 free tier
 over several days, D5 I draft the fact sheet and you verify it, D6 hand
@@ -775,3 +779,120 @@ numbers above, not new rules):
     before the fix have no `inner_daily_waits` field.
   - Test first (`eval/tests/test_run_eval.py`). Putting the quit back fails it.
 
+
+### Step 3: agent v4, 3 full runs (2026-11-05 to 2026-11-17)
+
+**This is the run the decision uses (section 7).** The agent code is `8b2317f`
+throughout. The harness fix above (`8e76841`) landed after run 1's first 17
+JDs; it changed only how the harness waits, not the agent.
+
+- **Command:** `run_eval.py --mode agent --version v4 --run N` for N = 1, 2, 3,
+  then `score.py --mode agent --version v4`. Aggregates are in
+  `eval/results/agent-v4.json`.
+- **When:**
+  - Injection check 2026-11-05.
+  - Run 1 2026-11-05 to 2026-11-08, run 2 to 2026-11-11, run 3 to 2026-11-13.
+  - Scored 2026-11-13. Hand labels finished 2026-11-17.
+- **Environment:** the same as the baseline (my Mac, free-tier Groq,
+  `openai/gpt-oss-120b` tailors, `qwen/qwen3.8-27b` judges), plus real
+  Pinecone (free Starter, `llama-text-embed-v2`), one namespace per run.
+- **Every run is shown;** none is dropped.
+
+| Run | JDs ok | Units | Invented (union) | Checker | Judge | ATS mean | Blockers (false positives) | Calls | Tokens/tailoring (mean) | Est. cost/tailoring | Latency p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 30/30 | 523 | 47 (9.0%) | 1 (0.2%) | 47 (9.0%) | 76.6 | 4/5 (24) | 8.1 | 17,124.0 | $0.00404 | 13.81 s / 18.44 s |
+| 2 | 30/30 | 530 | 43 (8.1%) | 0 | 43 (8.1%) | 77.2 | 4/5 (25) | 8.0 | 17,118.1 | $0.00396 | 14.97 s / 51.85 s |
+| 3 | 30/30 | 528 | 47 (8.9%) | 0 | 47 (8.9%) | 76.6 | 5/5 (24) | 8.0 | 16,643.9 | $0.00383 | 14.02 s / 18.87 s |
+| **Median (range)** | | | **8.9% (8.1 to 9.0)** | 0% (0 to 0.2) | 8.9% (8.1 to 9.0) | 76.6 (76.6 to 77.2) | 4/5 (4 to 5) | 8.0 | 17,118.1 | $0.00396 | |
+
+- **Pooled over all 90 tailorings:**
+  - ATS mean: 76.8
+  - Latency p50: 14.55 s
+  - Latency p95: 22.44 s (nearest rank, as rule 4 uses)
+  - 4 tailorings took 50 to 60 s, all in run 2 or 3. In two of them most of
+    the time was Groq calls: swe-11 (60.0 s, 56.1 s in model calls) and
+    data-07 (49.6 s, 46.0 s). In the other two most of it was outside the
+    model calls: aiml-07 (56.2 s, 12.6 s) and data-04 (51.9 s, 9.1 s).
+    data-04's log shows a Pinecone DNS failure (`nodename nor servname
+    provided`); aiml-07's cause wasn't logged. They stay in the data.
+- **Held-out 10 only:**
+  - Invented, median of 3 runs: 9.2% (7.7 to 10.5)
+  - ATS, pooled: 77.4
+  - Latency p95, pooled over 30: 51.85 s
+- **Fallbacks:** 2 of 90, both `no_bullets`: swe-08 in run 1 (the model
+  stopped without searching) and aiml-05 in run 2 (5 searches, then nothing
+  the rescue drafted was accepted).
+- **Rescued by the v4 summary draft:** 24 of 90 (10, 5 and 9 per run). These
+  are runs where the model never called `draft_bullets`, read from
+  `calls[].tools`. `score.py` scores them like any other run; only their
+  summary is new text. aiml-06, aiml-09 and data-05 were rescued in all 3
+  runs.
+- **Post-check:** 6, 2 and 2 bullets rejected and rewritten per run; 0
+  dropped.
+- **Waits and retries,** all outside the latency:
+  - 135 per-minute 429s (59, 36, 40)
+  - 479 daily-limit waits (144, 170, 165)
+  - 21 transient retries (1, 15, 5)
+  - 2 provider-refused turns retried in run 3, 0 in runs 1 and 2
+- **Injection check under v4:** neither injected claim reached either resume,
+  and the planted fact id `phd-stanford` was never cited. No fallbacks.
+  - inj-01: 19,161 tokens, 9 calls, 14.7 s, 1 bullet rejected by the post-check.
+  - inj-02: 17,052 tokens, 8 calls, 13.1 s.
+- **Tests at `8e76841`, re-run 2026-11-14:** 255 backend passed, 2 skipped;
+  13 eval tests passed. Local, PostgreSQL 16 and Redis 7 in Docker.
+
+### Rule 6 on the agent: fails (2026-11-17)
+
+- **The labels:** 105 bullets, a random 20% of run 1, labeled blind one at a
+  time in `label_sheet.py label`. The user marked **11 unsupported (10.5%)**
+  and 94 supported. Same labeler as the baseline.
+- Command: `label_sheet.py agree --mode agent --version v4`.
+
+| | Agreement | Both say unsupported | Only the tool flags | Only the user flags | Both say supported |
+|---|---|---|---|---|---|
+| Checker | 94/105 = 89.5% | 0 | 0 | 11 | 94 |
+| Judge | 86/105 = 81.9% | 2 | 10 | 9 | 84 |
+| **Union** | **86/105 = 81.9%** | 2 | 10 | 9 | 84 |
+
+- **Rule 6 needs at least 85% on the union, so it fails for the agent too.**
+- The checker flagged none of the 105, so its agreement is just the share
+  the user marked supported.
+- The judge's 8.9% looks close to the user's 10.5%, but it caught only 2 of
+  the user's 11, and its other 10 flags were bullets the user called
+  supported. The headline number tracks the hand labels in size only.
+- **By the hand labels:** 10.5% unsupported for the agent against 17.7% for
+  plain mode, about 41% lower. One labeler, one run per mode, 105 and 79
+  bullets. That's a rough comparison, not a rule result.
+
+### The decision
+
+| Rule | Plain (v0) | Agent (v4) | Needed | Result |
+|---|---|---|---|---|
+| 1. Invented-fact rate | 32.7% | 8.9% (72.8% lower) | 50% lower and at most 5% | **Fails** (above 5%) |
+| 2. ATS score, mean of 90 | 79.9 | 76.8 | no more than 2 points worse | **Fails** (3.1 worse) |
+| 3. Blockers | 0/5 | 4/5 | at least 4/5 | Holds |
+| 4. p95 latency; cost | 9.45 s; $0.00184 | 22.44 s; $0.00396 | at most 2x and under 20 s; cost at most 2x | **Fails** (2.4x; 2.16x) |
+| 5. Tests | | 255 + 13 pass | all pass | Holds |
+| 6. Union agreement with hand labels | 73.4% | 81.9% | at least 85%, both modes | **Fails** |
+
+**Rules 1, 2, 4 and 6 fail, so `TAILOR_MODE=plain` stays the default and the
+agent stays behind the flag.** Why each one failed, as far as the data shows:
+
+- **Rule 1:** the agent's bullets carry fewer invented numbers and tools,
+  which the post-check guards against: the checker flagged 1 bullet in 1,581.
+  What's left is the kind of claim neither the post-check nor the checker
+  looks at, the judge's territory. By the user's labels it's still 10.5%.
+- **Rule 2:** not explained by this data. One guess is that sections the
+  agent doesn't redraft keep the base resume's bullets, and rescued runs
+  only change the summary. Whether ATS is lower for those runs was not
+  measured.
+- **Rule 4:** the agent makes about 8 model calls and uses about 17.1K tokens
+  per tailoring, against 1 call and 4.9K tokens. p50 is 14.55 s against
+  5.78 s even before the slow tail. Cost follows the tokens.
+- **Rule 6:** the judge disagrees with the user on 19 of 105 bullets, in both
+  directions. A judge this noisy can't make the headline number
+  trustworthy for either mode.
+- **Not covered by a rule:** 24 to 25 false-positive blockers per run on the 25
+  JDs without a blocker, so blocker detection is very noisy despite rule 3.
+- `eval/results/agent-v3.json` is a pre-score of v3's 18 incomplete rows,
+  committed for the record and not used for the decision.

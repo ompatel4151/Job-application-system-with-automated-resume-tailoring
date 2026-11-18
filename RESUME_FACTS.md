@@ -209,6 +209,21 @@ two modes.
 | Two live provider errors made the agent fall back (a misnamed tool call; unparseable output). Both runs were stopped early, reported as incomplete, and fixed test-first before v3. | free-tier Groq, 2026-11-02 | AGENT_EXPERIMENT.md |
 | Agent v3 fell back on 4 of 18 job descriptions (22%), because the model used its turns without drafting. The run was stopped, reported as incomplete, and fixed test-first as v4. | free-tier Groq, 2026-11-04, run 1 of 3, 18 of 30 JDs | AGENT_EXPERIMENT.md |
 
-Not measured yet: the agent's invented-fact rate, ATS score, blocker detection
-and latency on the 30 job descriptions (v4 runs in progress), and any
-comparison with plain mode.
+
+## Agent experiment, Step 3: the result (agent v4 against plain mode)
+
+The agent didn't meet the pre-registered decision rules, so plain tailoring
+stays the default and the agent stays behind the flag. Same 30 synthetic job
+descriptions × 3 runs. Full tables: AGENT_EXPERIMENT.md, section 10.
+
+| Fact | Where | How |
+|---|---|---|
+| 90 agent tailorings (30 synthetic JDs × 3 runs): 90 succeeded, 0 failed attempts; 2 fell back to plain mode, and 24 needed the code's own summary draft because the model never drafted. | my Mac, free-tier Groq `openai/gpt-oss-120b` plus free Pinecone, 2026-11-05 to 2026-11-13 | `eval/run_eval.py --mode agent --version v4 --run 1/2/3` |
+| Invented-fact rate (checker or judge): median 8.9% (range 8.1% to 9.0%) against 32.7% for plain mode. **Failed validation against my hand labels**, like the baseline's. | same, judge `qwen/qwen3.8-27b` | `eval/score.py --mode agent --version v4` |
+| By my blind hand labels: 11 of 105 agent bullets unsupported (10.5%), against 14 of 79 in plain mode (17.7%). One labeler, run 1 of each mode. | my labels, 2026-11-17 | `eval/label_sheet.py agree --mode agent --version v4` |
+| Hand-label check (rule 6): the checker + judge union agreed with me on 86/105 (81.9%), under the 85% bar. The judge caught 2 of my 11 and flagged 10 I called supported. | same | same |
+| Mean ATS score 76.8 against 79.9 (rule 2 allows 2 points; fails). | 90 tailorings per mode | `eval/score.py` |
+| Blockers (sponsorship, clearance, missing required skill) caught: median 4 of 5, which plain mode can't do. But 24 to 25 false positives per run on the 25 JDs without one. | same | same |
+| Latency: pooled p50 14.55 s, p95 22.44 s, against 5.78 s and 9.45 s (rule 4 allows 2x and under 20 s; fails). About 8 model calls and 17.1K tokens per tailoring against 1 and 4.9K; about $0.0040 against $0.0018 at list price (the free tier billed $0). | same | token counts from the API, prices from `eval/prices.json` |
+| Prompt injection on the real model: no planted claim reached a resume under v4 either. | free-tier Groq, 2026-11-05, single measurements on 2 postings | `run_eval.py --mode agent --jds injection_jds.yaml` |
+| Rules 3 (blockers) and 5 (tests: 255 backend passed, 2 skipped; 13 eval) held; rules 1, 2, 4 and 6 failed. Every agent version (v1 to v4) and every run is reported, including the 3 stopped early. | local and free-tier Groq | AGENT_EXPERIMENT.md |
