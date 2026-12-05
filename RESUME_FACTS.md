@@ -172,3 +172,11 @@ readiness heuristic, not a prediction.
 | 92% backend line coverage (1,193 statements, 94 missed). | local, same run | `pytest --cov=app` |
 | 18 API endpoints under `/api` (plus `/health` and `/metrics`). | local | Counted from the OpenAPI schema |
 | Live bugs found and fixed after deploy: sign-in buttons that never submitted (Base UI defaults to `type="button"`); PDF titles running into the dates; 43 non-breaking hyphens and 19 narrow spaces printing as "?"; an ATS keyword count (5 of 19) that contradicted the AI's lists. Each fix shipped with a regression test. | live, then local tests | Reproduced from the live PDF and the Render request logs |
+
+## Security check (2026-12-01)
+
+| Fact | Where | How |
+|---|---|---|
+| Fixed the one error Supabase's security advisor reported: Alembic's own version table was writable by the public anon role. Fixed live by hand, then in code so every migration run re-applies it, with a test that fails without it. | live Supabase project, then local Postgres 16 | Supabase advisor before and after; `tests/test_rls.py` |
+| Frontend `npm audit` (production packages) went from 20 findings (3 critical) to 0, by updating Next.js and moving a build-only CLI out of the runtime dependencies. | local | `npm audit --omit=dev` |
+| Raised `pypdf`, which parses uploaded resumes, past 28 known issues found by `pip-audit`. | local | `pip-audit` on the installed packages |

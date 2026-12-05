@@ -397,9 +397,36 @@ alternatives and the steps.
 
 ## Roadmap
 
-- [ ] PDF export (rendered from the Markdown)
+Done:
+
+- [x] Hosted deployment (Vercel, Render, Supabase)
+- [x] Auth and multi-user support (Supabase Auth, row-level security on every table)
+- [x] Resume upload, PDF export and a deterministic ATS check
+- [x] Database migrations (Alembic), and a twice-weekly ping that keeps the free
+  Supabase project from pausing
+- [x] Security check (2026-12-01): the Supabase advisor's one error fixed, npm
+  audit down from 20 findings to 0, pypdf raised past 28 known issues. See
+  [AUDIT.md](AUDIT.md#security-check-2026-12-01).
+- [x] A grounded tailoring agent, as a pre-registered experiment on the
+  `experiment/grounded-agent` branch. It failed 4 of its 6 decision rules, so
+  plain tailoring stays the default and the agent stays behind a flag, off by
+  default. Write-up: [AGENT_EXPERIMENT.md](https://github.com/ompatel4151/Job-application-system-with-automated-resume-tailoring/blob/experiment/grounded-agent/AGENT_EXPERIMENT.md).
+
+Next:
+
+- [ ] Merge the agent branch with the agent switched off (runs migration 0003
+  on the live database)
+- [ ] A more reliable invented-fact grader: the LLM judge agreed with my hand
+  labels on 73% and 82% of bullets, under the 85% the experiment required.
+  Needed before any agent v5.
+- [ ] Fewer false blockers in agent mode (24 to 25 per run on the 25 job
+  descriptions without one)
+- [ ] An end-to-end test for the agent page
 - [ ] Cover letter generation using the same match analysis
 - [ ] Job description scraping from a URL
 - [ ] Reminders / follow-up nudges for stale applications
-- [ ] Auth + multi-user support
-- [x] Hosted deployment
+
+On hold (paid):
+
+- [ ] The AWS deploy: Terraform written, never applied, about $40 a month
+- [ ] Leaked-password protection in Supabase Auth, which needs a paid plan
