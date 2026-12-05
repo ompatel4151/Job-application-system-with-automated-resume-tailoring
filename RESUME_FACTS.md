@@ -227,3 +227,10 @@ descriptions × 3 runs. Full tables: AGENT_EXPERIMENT.md, section 10.
 | Latency: pooled p50 14.55 s, p95 22.44 s, against 5.78 s and 9.45 s (rule 4 allows 2x and under 20 s; fails). About 8 model calls and 17.1K tokens per tailoring against 1 and 4.9K; about $0.0040 against $0.0018 at list price (the free tier billed $0). | same | token counts from the API, prices from `eval/prices.json` |
 | Prompt injection on the real model: no planted claim reached a resume under v4 either. | free-tier Groq, 2026-11-05, single measurements on 2 postings | `run_eval.py --mode agent --jds injection_jds.yaml` |
 | Rules 3 (blockers) and 5 (tests: 255 backend passed, 2 skipped; 13 eval) held; rules 1, 2, 4 and 6 failed. Every agent version (v1 to v4) and every run is reported, including the 3 stopped early. | local and free-tier Groq | AGENT_EXPERIMENT.md |
+## Security check (2026-12-01)
+
+| Fact | Where | How |
+|---|---|---|
+| Fixed the one error Supabase's security advisor reported: Alembic's own version table was writable by the public anon role. Fixed live by hand, then in code so every migration run re-applies it, with a test that fails without it. | live Supabase project, then local Postgres 16 | Supabase advisor before and after; `tests/test_rls.py` |
+| Frontend `npm audit` (production packages) went from 20 findings (3 critical) to 0, by updating Next.js and moving a build-only CLI out of the runtime dependencies. | local | `npm audit --omit=dev` |
+| Raised `pypdf`, which parses uploaded resumes, past 28 known issues found by `pip-audit`. | local | `pip-audit` on the installed packages |

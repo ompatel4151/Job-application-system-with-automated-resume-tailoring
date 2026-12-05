@@ -241,3 +241,18 @@ requests behave as before.
 | 5: rate limiting | 2, and part of 1 |
 | 6: load test and index | 10 |
 | Not planned | 1 (needs auth), 7, 8, 9, 11, 12, 13 |
+
+## Security check, 2026-12-01
+
+Prompted by an email from Supabase. Read-only checks first, then fixes with
+the user's approval.
+
+| Check | Found | Status |
+|---|---|---|
+| Supabase security advisor, live project | **Error:** `public.alembic_version` had RLS off, and the public `anon` role could read, change, delete or truncate it. Alembic creates that table itself, so no migration revoked Supabase's default grants. No user data in it, but changing it could break the next deploy's migrations. | **Fixed** on the live database by hand, the same day. `migrate()` now enables RLS on it and revokes `anon` and `authenticated` after every upgrade; `tests/test_rls.py` fails without that. The advisor now shows only an info note (RLS on, no policies), which is intended. |
+| Supabase security advisor | **Warning:** leaked-password protection is off. | **Open.** A dashboard setting that needs a paid plan. |
+| Policies and grants on the 4 app tables | RLS on, an `own_rows` policy (`user_id = auth.uid()`) for reads and writes, `anon` has nothing. No security-definer functions in `public`. | OK |
+| Secrets in git history, all branches | 0 matches for Groq, Pinecone, Supabase, Anthropic and AWS key patterns, JWTs, or database URLs with passwords. Only `.env.example` files are tracked. | OK |
+| `npm audit --omit=dev`, frontend | 20 issues (3 critical, 9 high, 8 moderate). The critical one in `next` 16.3.4 is in `next/og`, which this app doesn't use. Most came in through the `shadcn` CLI, listed as a runtime dependency. | **Fixed:** `next` 16.4.6, `shadcn` moved to dev dependencies, `npm audit fix`. 0 issues, dev included. Tests, lint and build pass. |
+| `pip-audit`, backend requirements as a fresh build resolves them | No known vulnerabilities. | OK |
+| `pip-audit`, the packages installed locally | `pypdf` 6.16.0: 28 known issues (crafted PDFs that hang it or exhaust memory). It parses uploaded resumes. Also `certifi` and `httpx2`, already fixed in a fresh build. | **Fixed:** `pypdf>=6.21.4` in `requirements.txt`; 196 backend tests pass on 7.2.0. The live backend was built on 2026-11-04 from loose version ranges, so it likely has an older `pypdf` until the next deploy. Not checked inside the running image. |
