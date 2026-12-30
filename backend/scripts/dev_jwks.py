@@ -24,6 +24,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--hours", type=int, default=4)
+    p.add_argument("--users", nargs="+", default=[LOAD_USER], help="one token is printed for each")
     a = p.parse_args()
 
     key = ec.generate_private_key(ec.SECP256R1())
@@ -31,11 +32,11 @@ def main():
     jwk = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(key.public_key()))
     body = json.dumps({"keys": [{**jwk, "kid": "dev", "alg": "ES256", "use": "sig"}]}).encode()
     now = int(time.time())
-    token = jwt.encode(
-        {"sub": LOAD_USER, "aud": "authenticated", "iss": f"{url}/auth/v1", "role": "authenticated",
+    tokens = [jwt.encode(
+        {"sub": user, "aud": "authenticated", "iss": f"{url}/auth/v1", "role": "authenticated",
          "iat": now, "exp": now + a.hours * 3600},
         key, algorithm="ES256", headers={"kid": "dev"},
-    )
+    ) for user in a.users]
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -48,7 +49,8 @@ def main():
             pass
 
     print(f"SUPABASE_URL={url}", flush=True)
-    print(f"TOKEN={token}", flush=True)
+    for token in tokens:
+        print(f"TOKEN={token}", flush=True)
     HTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
 
 

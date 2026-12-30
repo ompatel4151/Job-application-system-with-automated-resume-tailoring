@@ -140,13 +140,13 @@ def run(stop: threading.Event, sessions=SessionLocal, group: str = GROUP) -> Non
         consumer.close()
 
 
-def main() -> None:
+def main(group: str = GROUP) -> None:
     observability.configure_logging()
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     broker.ensure_topics()
-    run(stop)
+    run(stop, group=group)
 
 
 if __name__ == "__main__":
