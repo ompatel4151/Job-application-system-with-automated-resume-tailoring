@@ -7,11 +7,14 @@ import sys
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import sessionmaker
 
 from app import models
 from app.config import settings
 from app.main import app
-from app.streaming import broker, jobs
+from app.services import tailoring
+from app.streaming import broker, jobs, worker
 from tests.tokens import USER_A, USER_B, auth_header
 
 
@@ -124,3 +127,120 @@ def test_flag_off_loads_no_streaming_code_and_no_route():
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                             env={"PATH": "", "STREAMING_TAILORING": "false"})
     assert result.returncode == 0, result.stderr
+
+
+# ---------- the worker ----------
+
+
+@pytest.fixture
+def sessions(db):
+    return sessionmaker(autoflush=False, bind=db.get_bind())
+
+
+@pytest.fixture
+def queued(published, tailor):
+    """One queued job's event, as the worker reads it off the topic."""
+    resp = tailor(**{"Idempotency-Key": "k1"})
+    event = published.pop()[2]
+    assert resp.json()["job_id"] == event["job_id"]
+    return json.dumps(event).encode()
+
+
+def _job(client, raw):
+    return client.get(f"/api/tailoring-jobs/{json.loads(raw)['job_id']}").json()
+
+
+def test_worker_saves_the_resume_and_reports_it(queued, published, sessions, client, tailor):
+    assert worker.handle(queued, sessions) == "succeeded"
+
+    job = _job(client, queued)
+    assert job["status"] == "succeeded" and job["finished_at"]
+    tailored = client.get(f"/api/tailored/{job['tailored_resume_id']}").json()
+    assert "Backend Engineer at Globex" in tailored["content"]["summary"]
+
+    [(topic, key, completed)] = published
+    assert (topic, key) == (broker.COMPLETED, USER_A)
+    assert completed["job_id"] == job["id"] and completed["latency_s"] > 0
+    assert completed["ats_score"] == client.get(f"/api/tailored/{tailored['id']}/ats").json()["score"]
+
+    # A late retry of the original request gets the finished resume.
+    retry = tailor(**{"Idempotency-Key": "k1"})
+    assert retry.status_code == 201
+    # SQLite drops the timezone when it reads created_at back; Postgres doesn't.
+    assert {**retry.json(), "created_at": None} == {**tailored, "created_at": None}
+
+
+def test_a_duplicate_event_is_skipped_without_calling_the_model(
+    queued, published, sessions, monkeypatch, db
+):
+    calls = []
+    fake = tailoring.tailor_resume
+    monkeypatch.setattr(tailoring, "tailor_resume", lambda **kw: calls.append(1) or fake(**kw))
+
+    assert [worker.handle(queued, sessions) for _ in range(20)] == ["succeeded"] + ["duplicate"] * 19
+    assert len(calls) == _count(db, models.TailoredResume) == len(published) == 1
+
+
+def test_a_failed_tailoring_is_dead_lettered_and_can_be_retried(
+    queued, published, sessions, client, tailor, monkeypatch, db
+):
+    def boom(**_):
+        raise RuntimeError("model unavailable")
+
+    with monkeypatch.context() as m:
+        m.setattr(tailoring, "tailor_resume", boom)
+        assert worker.handle(queued, sessions) == "failed"
+
+    [(topic, _, letter)] = published
+    assert topic == broker.DEAD_LETTER
+    assert letter == {"reason": "RuntimeError: model unavailable", "event": queued.decode()}
+    assert _job(client, queued)["error"] == "model unavailable"
+    assert _count(db, models.TailoredResume) == 0
+
+    # The event replayed does nothing; the user's own retry makes a new job.
+    assert worker.handle(queued, sessions) == "duplicate"
+    assert tailor(**{"Idempotency-Key": "k1"}).json()["job_id"] != json.loads(queued)["job_id"]
+
+
+def test_an_unexpected_error_is_not_shown_to_the_user(queued, sessions, client, monkeypatch):
+    def boom(**_):
+        raise ValueError("secret detail")
+
+    monkeypatch.setattr(tailoring, "tailor_resume", boom)
+    assert worker.handle(queued, sessions) == "failed"
+    assert _job(client, queued)["error"] == "Internal error"
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda e: b"not json", "invalid event: body: Invalid JSON"),
+    (lambda e: json.dumps({k: v for k, v in e.items() if k != "resume_id"}).encode(),
+     "invalid event: resume_id: Field required"),
+    (lambda e: json.dumps({**e, "job_id": "0b8f6f0e-6f0e-4b8f-8f6f-0e6f0e4b8f8f"}).encode(), "unknown job"),
+])
+def test_a_bad_event_is_dead_lettered_with_its_reason(queued, published, sessions, change, reason, db):
+    raw = change(json.loads(queued))
+
+    assert worker.handle(raw, sessions) == "invalid"
+    [(topic, _, letter)] = published
+    assert topic == broker.DEAD_LETTER
+    assert letter["reason"].startswith(reason) and letter["event"] == raw.decode()
+    assert _count(db, models.TailoredResume) == 0
+
+
+def test_a_database_outage_is_raised_not_dead_lettered(queued, published, sessions, client, monkeypatch):
+    def down(**_):
+        raise OperationalError("select 1", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(tailoring, "tailor_resume", down)
+    with pytest.raises(OperationalError):
+        worker.handle(queued, sessions)
+    assert published == [] and _job(client, queued)["status"] == "queued"
+
+
+def test_a_lost_completed_event_does_not_lose_the_resume(queued, sessions, client, monkeypatch):
+    def down(*_):
+        raise broker.PublishError("no broker")
+
+    monkeypatch.setattr(broker, "publish", down)
+    assert worker.handle(queued, sessions) == "succeeded"
+    assert _job(client, queued)["status"] == "succeeded"
