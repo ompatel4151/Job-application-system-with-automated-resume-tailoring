@@ -22,6 +22,51 @@ from app.services import ats, pdf, tailoring
 router = APIRouter(prefix="/api", tags=["tailoring"])
 
 
+def write_tailored(
+    db: Session, user, application: models.Application, resume: models.Resume
+) -> models.TailoredResume:
+    """Run the LLM and add the tailored resume to `db`, without committing.
+    Raises RuntimeError, with a message safe to show, when the LLM fails."""
+    def plain():
+        return tailoring.tailor_resume(
+            resume_content=resume.content,
+            job_description=application.job_description,
+            company=application.company,
+            role=application.role,
+        )
+
+    trace = None
+    with observability.llm_timer(settings.resolve_provider(), "agent" if settings.tailor_mode == "agent" else "tailor"):
+        if settings.tailor_mode == "agent":
+            memories = db.query(models.AgentMemory).filter(models.AgentMemory.user_id == user).all()
+            result, trace = agent.tailor_or_fallback(
+                user_id=user,
+                facts=[agent_data.fact_out(f) for f in agent_data.user_facts(db, user)],
+                memories=[m.text for m in memories],
+                resume_content=resume.content,
+                job_description=application.job_description,
+                company=application.company,
+                role=application.role,
+                plain=plain,
+                job_key=f"app-{application.id}",
+            )
+        else:
+            result = plain()
+
+    tailored = models.TailoredResume(
+        user_id=user,
+        application_id=application.id,
+        resume_id=resume.id,
+        content=result.tailored_resume.model_dump(),
+        match_analysis=result.match_analysis.model_dump(),
+        markdown=tailoring.render_markdown(result.tailored_resume),
+        agent_trace=trace.model_dump() if trace else None,
+    )
+    db.add(tailored)
+    db.flush()
+    return tailored
+
+
 @router.post(
     "/applications/{application_id}/tailor",
     response_model=TailoredResumeOut,
@@ -65,46 +110,10 @@ def tailor_for_application(
                 400, "No resume_id given and no default resume configured"
             )
 
-    def plain():
-        return tailoring.tailor_resume(
-            resume_content=resume.content,
-            job_description=application.job_description,
-            company=application.company,
-            role=application.role,
-        )
-
-    trace = None
     try:
-        with observability.llm_timer(settings.resolve_provider(), "agent" if settings.tailor_mode == "agent" else "tailor"):
-            if settings.tailor_mode == "agent":
-                memories = db.query(models.AgentMemory).filter(models.AgentMemory.user_id == user).all()
-                result, trace = agent.tailor_or_fallback(
-                    user_id=user,
-                    facts=[agent_data.fact_out(f) for f in agent_data.user_facts(db, user)],
-                    memories=[m.text for m in memories],
-                    resume_content=resume.content,
-                    job_description=application.job_description,
-                    company=application.company,
-                    role=application.role,
-                    plain=plain,
-                    job_key=f"app-{application.id}",
-                )
-            else:
-                result = plain()
+        tailored = write_tailored(db, user, application, resume)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
-
-    tailored = models.TailoredResume(
-        user_id=user,
-        application_id=application.id,
-        resume_id=resume.id,
-        content=result.tailored_resume.model_dump(),
-        match_analysis=result.match_analysis.model_dump(),
-        markdown=tailoring.render_markdown(result.tailored_resume),
-        agent_trace=trace.model_dump() if trace else None,
-    )
-    db.add(tailored)
-    db.flush()
     out = TailoredResumeOut.model_validate(tailored)
     idempotency.save(row, 201, out.model_dump(mode="json"))
     db.commit()
