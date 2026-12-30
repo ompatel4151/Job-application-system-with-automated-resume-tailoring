@@ -1,0 +1,3 @@
+# Only for STREAMING_TAILORING (PLAN_STREAMING.md). Not in the production image.
+-r requirements.txt
+confluent-kafka>=2.9

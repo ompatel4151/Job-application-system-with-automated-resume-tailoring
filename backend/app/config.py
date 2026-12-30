@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     pinecone_api_key: str | None = None
     pinecone_index: str = "job-tracker-facts"
 
+    # Tailor through Kafka: the API answers 202 and a worker does the LLM call
+    # (app/streaming, PLAN_STREAMING.md). A local experiment; the live app
+    # leaves it off, and then no table, route or Kafka client is loaded.
+    streaming_tailoring: bool = False
+    kafka_bootstrap: str = "localhost:19092"
+
     def api_key_matches(self, provided: str | None) -> bool:
         """True only if a key is configured and `provided` equals it.
 

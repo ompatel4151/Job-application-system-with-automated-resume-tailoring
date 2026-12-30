@@ -16,7 +16,7 @@ from starlette.routing import Match
 
 from app import auth, observability, ratelimit
 from app.config import settings
-from app.database import get_db, migrate
+from app.database import engine, get_db, migrate
 from app.routers import agent_data, applications, resumes, tailoring
 
 observability.configure_logging()
@@ -73,6 +73,9 @@ def init_db(retries: int = CREATE_RETRIES, delay: float = RETRY_DELAY_SECONDS) -
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if settings.streaming_tailoring:
+        broker.ensure_topics()
+        jobs.create_tables(engine)
     yield
 
 
@@ -186,6 +189,10 @@ app.include_router(resumes.router)
 app.include_router(applications.router)
 app.include_router(tailoring.router)
 app.include_router(agent_data.router)
+if settings.streaming_tailoring:
+    from app.streaming import broker, jobs
+
+    app.include_router(jobs.router)
 
 @app.get("/health", tags=["meta"])
 def health():
@@ -216,7 +223,8 @@ def metrics(request: Request):
 _ROUTES = [
     route
     for routes in (app.router.routes, resumes.router.routes, applications.router.routes,
-                   tailoring.router.routes, agent_data.router.routes)
+                   tailoring.router.routes, agent_data.router.routes,
+                   jobs.router.routes if settings.streaming_tailoring else [])
     for route in routes
     if hasattr(route, "path")
 ]

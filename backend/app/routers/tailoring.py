@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy.orm import Session
@@ -27,6 +29,7 @@ def write_tailored(
 ) -> models.TailoredResume:
     """Run the LLM and add the tailored resume to `db`, without committing.
     Raises RuntimeError, with a message safe to show, when the LLM fails."""
+
     def plain():
         return tailoring.tailor_resume(
             resume_content=resume.content,
@@ -80,6 +83,8 @@ def tailor_for_application(
     idempotency_key: IdempotencyKeyHeader = None,
     db: Session = Depends(get_db),
 ):
+    if settings.streaming_tailoring and idempotency_key is None:
+        idempotency_key = str(uuid.uuid4())  # the worker needs a key row to lock
     # Claim first: a retried tailor must not pay for a second LLM call.
     row, replay = idempotency.claim(
         db, user, idempotency_key, request.method, request.url.path,
@@ -109,6 +114,11 @@ def tailor_for_application(
             raise HTTPException(
                 400, "No resume_id given and no default resume configured"
             )
+
+    if settings.streaming_tailoring:
+        from app.streaming import jobs
+
+        return jobs.enqueue(db, user, row, application.id, resume.id)
 
     try:
         tailored = write_tailored(db, user, application, resume)
