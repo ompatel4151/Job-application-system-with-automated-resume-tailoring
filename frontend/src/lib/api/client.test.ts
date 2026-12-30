@@ -84,4 +84,55 @@ describe("api client", () => {
     await expect(api.atsCheck(7)).resolves.toEqual({ score: 80, checks: [] });
     expect(spy).toHaveBeenCalledWith("/api/tailored/7/ats", expect.any(Object));
   });
+
+  // Answers each fetch in turn, and runs the polling delays instantly.
+  async function tailorWith(...replies: [number, unknown][]) {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      const [status, body] = replies.shift()!;
+      return Response.json(body, { status });
+    });
+    const outcome = api.tailor(1, undefined, "k1").catch((e) => e);
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    return { outcome: await outcome, urls: spy.mock.calls.map(([url]) => url) };
+  }
+
+  it("returns a tailored resume from a 201 without polling", async () => {
+    const { outcome, urls } = await tailorWith([201, { id: 42 }]);
+    expect(outcome).toEqual({ id: 42 });
+    expect(urls).toEqual(["/api/applications/1/tailor"]);
+  });
+
+  it("polls a queued tailoring until it's done, then fetches the resume", async () => {
+    const { outcome, urls } = await tailorWith(
+      [202, { job_id: "j1", status: "queued" }],
+      [200, { status: "queued" }],
+      [200, { status: "succeeded", tailored_resume_id: 42 }],
+      [200, { id: 42 }],
+    );
+    expect(outcome).toEqual({ id: 42 });
+    expect(urls.slice(1)).toEqual([
+      "/api/tailoring-jobs/j1",
+      "/api/tailoring-jobs/j1",
+      "/api/tailored/42",
+    ]);
+  });
+
+  it("reports why a queued tailoring failed", async () => {
+    const { outcome } = await tailorWith(
+      [202, { job_id: "j1", status: "queued" }],
+      [200, { status: "failed", error: "model unavailable" }],
+    );
+    expect(outcome).toMatchObject({ name: "ApiError", message: "model unavailable" });
+  });
+
+  it("stops polling after five minutes", async () => {
+    const { outcome, urls } = await tailorWith(
+      [202, { job_id: "j1", status: "queued" }],
+      ...Array.from({ length: 150 }, (): [number, unknown] => [200, { status: "queued" }]),
+    );
+    expect(outcome).toMatchObject({ name: "ApiError", status: 504 });
+    expect(urls).toHaveLength(151);
+  });
 });

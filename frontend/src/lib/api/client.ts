@@ -74,6 +74,31 @@ function idempotencyHeader(key?: string): Record<string, string> {
   return key ? { "Idempotency-Key": key } : {};
 }
 
+// Only with STREAMING_TAILORING on in the backend (PLAN_STREAMING.md), so it
+// isn't in the generated schema.
+type TailoringJob = {
+  status: "queued" | "succeeded" | "failed";
+  tailored_resume_id: number | null;
+  error: string | null;
+};
+
+const POLL_MS = 2_000;
+const MAX_POLLS = 150; // 5 minutes
+
+// Wait for a queued tailoring. Giving up is safe: trying again with the same
+// idempotency key picks up the same job.
+async function finishedJob(jobId: string): Promise<TailoredResumeOut> {
+  for (let i = 0; i < MAX_POLLS; i++) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    const job = await http<TailoringJob>(`/tailoring-jobs/${jobId}`);
+    if (job.status === "succeeded") {
+      return http<TailoredResumeOut>(`/tailored/${job.tailored_resume_id}`);
+    }
+    if (job.status === "failed") throw new ApiError(job.error ?? "Tailoring failed.", 502);
+  }
+  throw new ApiError("Still tailoring. Try again in a minute to see the result.", 504);
+}
+
 export const api = {
   // Applications
   // Lists are cursor-paginated: pass the previous page's next_cursor.
@@ -113,12 +138,17 @@ export const api = {
     }),
 
   // Tailoring
-  tailor: (applicationId: number, resumeId?: number, idempotencyKey?: string) =>
-    http<TailoredResumeOut>(`/applications/${applicationId}/tailor`, {
-      method: "POST",
-      headers: idempotencyHeader(idempotencyKey),
-      body: JSON.stringify({ resume_id: resumeId ?? null }),
-    }),
+  tailor: async (applicationId: number, resumeId?: number, idempotencyKey?: string) => {
+    const res = await http<TailoredResumeOut | { job_id: string }>(
+      `/applications/${applicationId}/tailor`,
+      {
+        method: "POST",
+        headers: idempotencyHeader(idempotencyKey),
+        body: JSON.stringify({ resume_id: resumeId ?? null }),
+      },
+    );
+    return "job_id" in res ? finishedJob(res.job_id) : res;
+  },
   // Rule-based ATS readiness of a tailored resume (no LLM call).
   atsCheck: (tailoredId: number) => http<AtsReport>(`/tailored/${tailoredId}/ats`),
   listTailored: (applicationId: number, cursor?: string) =>
