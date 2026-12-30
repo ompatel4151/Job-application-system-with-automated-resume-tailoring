@@ -10,11 +10,13 @@ Usage (from backend/): STREAMING_TAILORING=true python -m app.streaming.worker
 import json
 import logging
 import signal
+import threading
 
 from pydantic import ValidationError
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from app import idempotency, models, observability
+from app.config import settings
 from app.database import SessionLocal
 from app.routers.tailoring import write_tailored
 from app.schemas import MatchAnalysis, ResumeContent, TailoredResumeOut
@@ -23,6 +25,8 @@ from app.streaming import broker
 from app.streaming.jobs import TailoringCompleted, TailoringJob, TailoringRequested
 
 logger = logging.getLogger("app.streaming.worker")
+
+GROUP = "tailoring-worker"
 
 
 def dead_letter(raw: bytes, reason: str) -> None:
@@ -101,21 +105,10 @@ def report_completed(event, out, job_description, latency, finished_at) -> None:
     broker.publish(broker.COMPLETED, str(event.user_id), completed.model_dump_json().encode())
 
 
-def main(group: str = "tailoring-worker") -> None:
+def run(stop: threading.Event, sessions=SessionLocal, group: str = GROUP) -> None:
+    """Consume until `stop` is set, finishing the event in hand first."""
     from confluent_kafka import Consumer, KafkaException
 
-    from app.config import settings
-
-    observability.configure_logging()
-    running = True
-
-    def stop(*_):
-        nonlocal running
-        running = False
-
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
-    broker.ensure_topics()
     consumer = Consumer({
         "bootstrap.servers": settings.kafka_bootstrap,
         "group.id": group,
@@ -128,14 +121,15 @@ def main(group: str = "tailoring-worker") -> None:
     consumer.subscribe([broker.REQUESTED])
     logger.info("worker started")
     try:
-        while running:
+        while not stop.is_set():
             message = consumer.poll(0.5)
             if message is None:
                 continue
             if message.error():
                 logger.warning("consumer: %s", message.error())
                 continue
-            logger.info("event %s/%s: %s", message.partition(), message.offset(), handle(message.value()))
+            outcome = handle(message.value() or b"", sessions)
+            logger.info("event %s/%s: %s", message.partition(), message.offset(), outcome)
             try:
                 consumer.commit(message=message, asynchronous=False)
             except KafkaException:
@@ -144,6 +138,15 @@ def main(group: str = "tailoring-worker") -> None:
                 logger.warning("offset not committed", exc_info=True)
     finally:
         consumer.close()
+
+
+def main() -> None:
+    observability.configure_logging()
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    broker.ensure_topics()
+    run(stop)
 
 
 if __name__ == "__main__":

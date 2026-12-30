@@ -28,6 +28,23 @@ services:
     ports:
       - "6379:6379"
 
+  # Kafka-compatible broker for the streaming experiment (PLAN_STREAMING.md).
+  # Local only, and only with `docker compose --profile streaming up redpanda`.
+  redpanda:
+    image: redpandadata/redpanda:v26.2.8
+    profiles: ["streaming"]
+    command: >-
+      redpanda start --mode dev-container --smp 1 --memory 1G
+      --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
   backend:
     build: ./backend
     environment:
