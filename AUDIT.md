@@ -256,3 +256,11 @@ the user's approval.
 | `npm audit --omit=dev`, frontend | 20 issues (3 critical, 9 high, 8 moderate). The critical one in `next` 16.3.4 is in `next/og`, which this app doesn't use. Most came in through the `shadcn` CLI, listed as a runtime dependency. | **Fixed:** `next` 16.4.6, `shadcn` moved to dev dependencies, `npm audit fix`. 0 issues, dev included. Tests, lint and build pass. |
 | `pip-audit`, backend requirements as a fresh build resolves them | No known vulnerabilities. | OK |
 | `pip-audit`, the packages installed locally | `pypdf` 6.16.0: 28 known issues (crafted PDFs that hang it or exhaust memory). It parses uploaded resumes. Also `certifi` and `httpx2`, already fixed in a fresh build. | **Fixed:** `pypdf>=6.21.4` in `requirements.txt`; 196 backend tests pass on 7.2.0. The live backend was built on 2026-11-04 from loose version ranges, so it likely has an older `pypdf` until the next deploy. Not checked inside the running image. |
+
+**Rechecked 2026-12-31, before merging.** Advisories published since then:
+
+| Check | Found | Status |
+|---|---|---|
+| `npm audit`, frontend | Runtime packages: 0. Dev tools: 7 (3 high, 4 moderate), all denial-of-service bugs. None ship to users. | **Fixed** with `npm audit fix`, lockfile only. 0 issues. |
+| `pip-audit`, inside a Docker image built from this branch | `pypdf` 7.4.2, no known issues. `pillow` 13.0.0: CVE-2026-137940, a crash in `ImageMath`. | **Open, no fixed release yet.** `pillow` comes in through `fpdf2`. Neither this app, `fpdf2` nor `pypdf` uses `ImageMath`, so it can't be reached here. |
+| Supabase security advisor, live project | No errors. Same info note and leaked-password warning as above. | OK |
