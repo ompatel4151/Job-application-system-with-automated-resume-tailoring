@@ -98,6 +98,21 @@ def test_no_claims_means_no_rows(pg):
         assert conn.execute(text("SELECT count(*) FROM applications")).scalar() == 0
 
 
+def test_migrate_takes_alembic_version_away_from_api_roles(pg):
+    """Supabase's default grants gave the public roles Alembic's own table
+    (security advisor, 2026-12-01). Re-running migrate takes them away."""
+    with pg.begin() as conn:
+        conn.execute(text("GRANT ALL ON alembic_version TO authenticated"))
+    migrate(PG_URL)
+
+    with pytest.raises(DBAPIError, match="permission denied"):
+        with pg.begin() as conn:
+            _as(conn, USER_A)
+            conn.execute(text("DELETE FROM alembic_version"))
+    with pg.connect() as conn:
+        assert conn.execute(text("SELECT relrowsecurity FROM pg_class WHERE relname = 'alembic_version'")).scalar()
+
+
 def test_the_api_on_postgres_keeps_users_apart(pg):
     """End to end: tokens, the per-request role switch, and the policies."""
     Session = sessionmaker(bind=pg, autoflush=False)

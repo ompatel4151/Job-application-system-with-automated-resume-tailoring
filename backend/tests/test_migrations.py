@@ -86,7 +86,8 @@ def test_a_database_built_before_migrations_is_adopted(db_url):
 
 
 def test_postgres_tables_have_row_level_security_on(db_url):
-    """Matches the live Supabase database, where RLS is on for all 4 tables."""
+    """Matches the live Supabase database, where RLS is on for all 4 tables
+    and for Alembic's own version table."""
     if db_url.startswith("sqlite"):
         pytest.skip("RLS is Postgres-only")
     migrate(db_url)
@@ -96,5 +97,5 @@ def test_postgres_tables_have_row_level_security_on(db_url):
         rows = conn.execute(
             text("SELECT relname FROM pg_class WHERE relrowsecurity AND relkind = 'r'")
         ).scalars()
-        assert set(rows) == TABLES
+        assert set(rows) == TABLES | {"alembic_version"}
     engine.dispose()

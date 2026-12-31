@@ -104,7 +104,17 @@ def migrate(url: str | None = None) -> None:
     cfg = alembic_config(url)
     probe = create_engine(cfg.get_main_option("sqlalchemy.url"))
     tables = set(inspect(probe).get_table_names())
-    probe.dispose()
     if "applications" in tables and "alembic_version" not in tables:
         command.stamp(cfg, BASELINE)
     command.upgrade(cfg, "head")
+    if probe.dialect.name == "postgresql":
+        # Alembic creates its own table, so no migration locks it down, and on
+        # Supabase the default grants let the public anon role rewrite it.
+        with probe.begin() as conn:
+            conn.execute(text("ALTER TABLE alembic_version ENABLE ROW LEVEL SECURITY"))
+            conn.execute(text(
+                "DO $$ DECLARE r text; BEGIN FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP "
+                "IF EXISTS (SELECT FROM pg_roles WHERE rolname = r) THEN "
+                "EXECUTE format('REVOKE ALL ON alembic_version FROM %I', r); END IF; END LOOP; END $$"
+            ))
+    probe.dispose()
