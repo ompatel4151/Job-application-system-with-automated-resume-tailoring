@@ -8,9 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Install dependencies first so this layer caches across code changes.
-# The lock pins exact versions with hashes; requirements.txt says how to update it.
-COPY requirements.lock ./
-RUN pip install --no-cache-dir -r requirements.lock
+# Exact versions with hashes, generated; requirements.in says how to update it.
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 
 # App code, and the migrations it runs at startup.
 COPY app ./app

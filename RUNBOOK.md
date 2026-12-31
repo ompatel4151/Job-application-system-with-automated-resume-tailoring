@@ -91,7 +91,7 @@ the old version keeps serving if it was healthy.
 
 | Log says | Cause | Fix |
 |---|---|---|
-| `ModuleNotFoundError` | A package is missing from `requirements.lock`, or a lock update broke something | Reproduce locally with a fresh `pip install -r requirements.lock`; add the package to `requirements.txt` and update the lock, or revert the update |
+| `ModuleNotFoundError` | A package is missing from `requirements.in`, or a version update broke something | Reproduce locally with a fresh `pip install -r requirements.txt`; add the package to `requirements.in` and regenerate, or revert the update |
 | `... has N rows with no owner` | Migration 0002 found rows that existed before accounts | Assign each row a `user_id`, or delete them, then redeploy |
 | `relation ... already exists` | A database that has tables but no `alembic_version`, and doesn't match the baseline | Compare it with the baseline schema before stamping anything |
 | `Sign-in is not configured` on every call | `SUPABASE_URL` missing | Set it on Render and redeploy |

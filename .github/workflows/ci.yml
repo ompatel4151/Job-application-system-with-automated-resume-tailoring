@@ -36,12 +36,13 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements.lock
-      - run: pip install -r requirements.lock
-      # Fails if requirements.txt was edited without updating the lock.
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      # Fails if requirements.in was edited without updating requirements.txt.
+      # Comments are ignored: Dependabot writes a different header.
       - run: >-
-          pip install uv && uv pip compile requirements.txt --universal --python-version 3.11
-          --generate-hashes -q -o requirements.lock && git diff --exit-code requirements.lock
+          pip install uv && uv pip compile requirements.in --universal --python-version 3.11
+          --generate-hashes -q -o requirements.txt && git diff --exit-code -I '^ *#' requirements.txt
       - run: pytest
 
   frontend:
