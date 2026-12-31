@@ -1,0 +1,71 @@
+commit e5866d4, started 2026-12-31 11:06
+
+$ ../.venv/bin/python scripts/stream_bench.py api --flag off
+flag off, stub LLM 5.78 s, statuses {201: 100}
+API response time: n=100 p50=5803.7 p95=5813.4 min=5795.2 max=5873.6 ms
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py api --flag on
+flag on, stub LLM 5.78 s, statuses {202: 100}
+API response time: n=100 p50=5.8 p95=8.4 min=4.8 max=583.1 ms
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py e2e --flag off
+flag off, stub LLM 5.78 s, outcomes {201: 50}, 50 LLM calls
+LLM call: n=50 p50=5.785 p95=5.785 min=5.780 max=5.785 s
+client has the resume: n=50 p50=5.804 p95=5.808 min=5.795 max=5.873 s
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py e2e --flag on
+flag on, stub LLM 5.78 s, outcomes {'succeeded': 50}, 50 LLM calls
+LLM call: n=50 p50=5.784 p95=5.785 min=5.780 max=5.785 s
+client has the resume (polls every 2 s): n=50 p50=6.063 p95=6.071 min=6.047 max=8.081 s
+resume saved: n=50 p50=5.809 p95=5.817 min=5.800 max=6.447 s
+resume saved, minus its LLM call: n=50 p50=0.025 p95=0.031 min=0.018 max=0.662 s
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py duplicates
+A. 1 event + 20 copies on partitions 0 and 2, 2 workers: [{'succeeded': 1, 'duplicate': 10}, {'duplicate': 10}] -> 1 record(s), 1 LLM call(s), jobs {'succeeded': 1}
+B. whole topic replayed from the start by a new group: [{'duplicate': 21}] -> 1 record(s), 1 LLM call(s), jobs {'succeeded': 1}
+C. 20 concurrent requests, 1 key: {202: 20} [{}, {'succeeded': 1}] -> 1 record(s), 1 LLM call(s), jobs {'succeeded': 1} , 1 event(s) published
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py burst --workers 1
+100 events, 1 worker(s), stub LLM 1.0 s, statuses {202: 100}
+all accepted within 1.0 s (seen at the next lag sample)
+peak lag 100 events; lag back at 0 after 105.0 s (sampled every ~0.5 s)
+lag over time: 0s:0 9s:93 17s:85 26s:77 35s:68 43s:60 52s:52 60s:43 69s:35 78s:27 86s:18 95s:10 104s:2
+jobs by status {'succeeded': 100}, tailored resumes 100, handled per worker {'tailoring-worker-0': 100}
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py burst --workers 3
+100 events, 3 worker(s), stub LLM 1.0 s, statuses {202: 100}
+all accepted within 1.0 s (seen at the next lag sample)
+peak lag 100 events; lag back at 0 after 40.4 s (sampled every ~0.5 s)
+lag over time: 0s:0 3s:97 6s:88 9s:79 12s:70 15s:61 18s:52 21s:43 24s:34 27s:25 30s:16 33s:9 36s:4 39s:1
+jobs by status {'succeeded': 100}, tailored resumes 100, handled per worker {'tailoring-worker-0': 29, 'tailoring-worker-1': 38, 'tailoring-worker-2': 33}
+[exit 0]
+
+$ .venv/bin/python window_stats.py --bounded (after the 3-worker burst)
+[done]
+
+$ ../.venv/bin/python scripts/stream_bench.py flink
+16:28 all users: 60 tailorings, p95 20.007 s, mean ATS 85.0
+16:29 all users: 40 tailorings, p95 37.461 s, mean ATS 85.0
+12 rows; total 100, completed events 100, succeeded jobs 100; every row matches the Python calculation: True
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py e2e --flag off --real --requests 10 --gap 60
+flag off, real Groq, outcomes {201: 10}, 10 LLM calls
+LLM call: n=10 p50=2.310 p95=2.938 min=1.847 max=2.938 s
+client has the resume: n=10 p50=2.336 p95=2.973 min=1.895 max=2.973 s
+[exit 0]
+
+$ ../.venv/bin/python scripts/stream_bench.py e2e --flag on --real --requests 10 --gap 60
+flag on, real Groq, outcomes {'succeeded': 10}, 10 LLM calls
+LLM call: n=10 p50=2.235 p95=2.855 min=1.910 max=2.855 s
+client has the resume (polls every 2 s): n=10 p50=4.056 p95=4.630 min=2.033 max=4.630 s
+resume saved: n=10 p50=2.275 p95=2.925 min=1.939 max=2.925 s
+resume saved, minus its LLM call: n=10 p50=0.033 p95=0.690 min=0.022 max=0.690 s
+[exit 0]
+finished 2026-12-31 11:48

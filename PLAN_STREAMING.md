@@ -1,8 +1,11 @@
 # Event-driven tailoring: plan and decision rules
 
-**Status: plan only, written 2026-12-29 on `experiment/streaming` (from
-`experiment/grounded-agent` at `a760763`). No streaming code exists and nothing
-below has been measured.** The rules in section 4 are committed before any
+**Status: built and measured on 2026-12-31. All five rules passed; the flag stays
+off. Results and their limits: RESUME_FACTS.md, "Streaming experiment".** This
+plan was written on 2026-12-29 on `experiment/streaming` (from
+`experiment/grounded-agent` at `a760763`), before any streaming code existed.
+Sections 1 to 8 are as committed then; section 9 lists what changed.
+The rules in section 4 are committed before any
 measurement. If one has to change later, the change is logged here with its
 date and reason, and the original stays.
 
@@ -191,3 +194,23 @@ compare with each other. Each goes in RESUME_FACTS.md with its command.
 | D2 | Which branch to build on? | This one, from the agent branch. It has the recorded p95 and the current endpoint. The cost: it can't merge before the agent branch does |
 | D3 | Install Java 17 on this Mac for Flink? | Yes. The other option is an emulated x86 container, which is slower |
 | D4 | Spend about 98,000 free-tier Groq tokens on 20 real tailorings? | Yes. Without them, no end-to-end number uses a real model |
+
+## 9. What changed while building it
+
+No rule or threshold was changed. D1 to D4 were approved as recommended.
+
+- **2026-12-30, the duplicate benchmark.** In a trial, one worker took all 21
+  events before the second had joined, so nothing raced. Fixed before the
+  measurements: both workers start first, the copies are sent during the LLM
+  call, and the script fails if a worker sits out.
+- **2026-12-30, a run thrown out.** The laptop slept partway through the first
+  full run. All of it was discarded, including the three steps that had
+  finished, and rerun on 2026-12-31. The script now rejects a run that slept.
+- **Flink needed two more JARs** (OpenLineage 1.32.0), which the JDBC connector
+  uses but doesn't bundle. Its `PERCENTILE` interpolates between values, so the
+  Python check does too. The other percentiles are nearest rank.
+- **The newest window waits.** Flink writes a window only once a later event
+  arrives, so the last minute is missing until the next tailoring. The
+  measurement used `--bounded`, which writes every window and exits.
+- **Polling stops after 5 minutes** and tells the user to try again. The same
+  idempotency key then picks up the same job.

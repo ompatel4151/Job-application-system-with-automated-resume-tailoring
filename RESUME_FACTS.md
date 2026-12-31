@@ -234,3 +234,66 @@ descriptions × 3 runs. Full tables: AGENT_EXPERIMENT.md, section 10.
 | Fixed the one error Supabase's security advisor reported: Alembic's own version table was writable by the public anon role. Fixed live by hand, then in code so every migration run re-applies it, with a test that fails without it. | live Supabase project, then local Postgres 16 | Supabase advisor before and after; `tests/test_rls.py` |
 | Frontend `npm audit` (production packages) went from 20 findings (3 critical) to 0, by updating Next.js and moving a build-only CLI out of the runtime dependencies. | local | `npm audit --omit=dev` |
 | Raised `pypdf`, which parses uploaded resumes, past 28 known issues found by `pip-audit`. | local | `pip-audit` on the installed packages |
+
+## Streaming experiment (branch `experiment/streaming`, not on main or live)
+
+Tailoring through a queue: the API answers 202, a worker calls the LLM, a Flink
+job computes 1-minute stats. Behind `STREAMING_TAILORING`, off by default.
+Design and rules, committed before any code: [PLAN_STREAMING.md](PLAN_STREAMING.md).
+Raw output: [streaming/results-2026-12-31.txt](streaming/results-2026-12-31.txt).
+
+**Context for every number:** local and synthetic, 2026-12-31, commit `e5866d4`,
+one run of each command. Client, API, workers, Postgres and Redpanda v26.2.8
+(one node) shared one Mac, on battery. "Stub" means the LLM call was replaced by
+a fixed sleep. Percentiles are nearest rank. Rate limiting was off. Nothing here
+was measured on the live site or with real users.
+
+Commands run from `backend/`, after the setup at the top of
+`scripts/stream_bench.py`. `BENCH` is `../.venv/bin/python scripts/stream_bench.py`.
+
+| Fact | Sizes | Command |
+|---|---|---|
+| API response, flag **off**: p50 5,803.7 ms, p95 5,813.4 ms, max 5,873.6 ms. Nearly all of it is the 5.78 s stub, so this isn't a measurement of Groq. | 100 sequential requests, stub 5.78 s | `BENCH api --flag off` |
+| API response, flag **on**: p50 5.8 ms, p95 8.4 ms, max 583.1 ms. The work isn't done at that point, only queued. The app's first request after a start is the slow one in trials, when it connects to the broker. | same | `BENCH api --flag on` |
+| Request to resume, flag off: p50 5.804 s, p95 5.808 s. | 50 requests, one at a time, stub 5.78 s | `BENCH e2e --flag off` |
+| Request to resume **saved**, flag on: p50 5.809 s, p95 5.817 s, max 6.447 s. Without the LLM call, the queue and worker took p50 0.025 s, p95 0.031 s, max 0.662 s. | same | `BENCH e2e --flag on` |
+| Request to resume **in the client**, flag on: p50 6.063 s, p95 6.071 s, max 8.081 s. The client polls every 2 s, and 5.78 s happens to end just before a poll, so this flatters polling. | same | same |
+| **Real Groq**, flag off: median 2.336 s, range 1.895 to 2.973 s. 10 of 10 succeeded. | 10 synthetic job descriptions, short synthetic resume, 60 s apart | `BENCH e2e --flag off --real --requests 10 --gap 60` |
+| **Real Groq**, flag on: resume saved at a median of 2.275 s (1.939 to 2.925 s), but in the client at a median of **4.056 s** (2.033 to 4.630 s). 10 of 10 succeeded. **The user waits longer than with the flag off**, because of polling. | same | `BENCH e2e --flag on --real --requests 10 --gap 60` |
+| Burst, 1 worker: peak lag 100 events, back to 0 after 105.0 s. 100 records, 0 jobs left queued. | 100 requests from 20 threads, stub 1.0 s, lag sampled about every 0.5 s | `BENCH burst --workers 1` |
+| Burst, 3 workers: peak lag 100 events, back to 0 after 40.4 s. 100 records, 0 jobs left queued. Not a full 3x, because the events split unevenly (29, 38 and 33). | same | `BENCH burst --workers 3` |
+| 20 duplicates of one event, with 2 workers racing: 1 record, 1 LLM call. | 1 event and 20 copies on 2 partitions, stub 1.0 s | `BENCH duplicates` (A) |
+| The topic replayed from the start: 21 events skipped, still 1 record and 1 LLM call. | 21 events | same (B) |
+| 20 concurrent requests with one idempotency key: 1 event published, 1 record, 1 LLM call. | 20 requests | same (C) |
+| Bad events (not JSON, missing fields, a failing tailoring) reach the dead-letter topic with a reason, and the next job succeeds. | 3 bad events, 1 good | `pytest tests/test_streaming_kafka.py`, with the variables in its docstring |
+| The Flink job's 12 rows match a separate Python calculation: counts, p95 and mean ATS score. Its total is 100, equal to the finished jobs. | 100 events, 5 users, 2 windows, from the 3-worker burst | `window_stats.py --bounded`, then `BENCH flink` |
+| Tests: 278 backend passed and 2 skipped (258 and 2 before), 13 eval, 24 frontend (20 before), 7 Playwright. No existing test was edited. | local, Postgres, Redis and Redpanda | `pytest`, `npm test`, `E2E_PORT=3107 npx playwright test` |
+
+**Decision rules**
+
+| # | Rule | Result |
+|---|---|---|
+| 1 | Flag on, API p95 under 300 ms | **Pass**: 8.4 ms |
+| 2 | Duplicates create 1 record and 1 LLM call, three ways | **Pass**: all three |
+| 3 | Bad events dead-lettered; a burst of 100 leaves nothing behind | **Pass**: 3 of 3 bad events, 100 of 100 records, lag back to 0 |
+| 4 | Flag off changes nothing | **Pass**: existing tests unedited and passing, OpenAPI schema identical to `a760763`, no streaming table created, Kafka client never imported |
+| 5 | The queue adds at most 1.0 s at p95, without polling | **Pass**: 0.031 s |
+
+**What the passes don't show**
+
+- **It doesn't make tailoring faster.** Only the API's answer is faster. The
+  user waits as long, or longer once polling is counted. Rule 5 left polling
+  out, so it passes even though the real-Groq client median went from 2.3 s
+  to 4.1 s.
+- Rules 1 and 5 were passed by a wide margin, so they were easy bars for a
+  local broker with no network in between.
+- The real-Groq times can't be compared with the 5.78 s p50 and 9.45 s p95 from
+  Step 1: a shorter resume, a different day, and 10 calls instead of 90.
+- A first run on 2026-12-30 was thrown out, because the laptop lid was closed
+  and it slept partway through. The script now rejects a run that slept.
+- Known gap: a crash between saving a job and publishing its event leaves that
+  job queued forever. An outbox would fix it; there isn't one.
+- Not measured: the live site, several users at once with a real LLM, a broker
+  failure mid-burst, and tokens used in the real-Groq runs. The browser page
+  wasn't run against the streaming backend; polling is covered by unit tests.
+  The new CI job hasn't run on GitHub.
