@@ -1,0 +1,25 @@
+# The ranges we accept. Docker and CI install the exact versions in
+# requirements.txt. After editing this file, from backend/:
+#   uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt
+# Add --upgrade to move everything to the newest versions, or
+# --upgrade-package NAME for one, then run the tests.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pypdf>=6.21.4  # older versions hang or exhaust memory on crafted PDFs (pip-audit, 2026-12-01)
+fpdf2>=2.8
+sqlalchemy>=2.0
+alembic>=1.13
+anthropic>=0.120
+openai>=1.40
+pydantic>=2.7
+pydantic-settings>=2.2
+python-dotenv>=1.0
+PyJWT[crypto]>=2.9
+redis>=5.0
+prometheus-client>=0.20
+psycopg2-binary>=2.9
+
+# dev / test
+pytest>=8.0
+httpx>=0.27

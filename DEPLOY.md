@@ -32,7 +32,7 @@ Either use the blueprint or configure the service by hand.
 | Setting | Value |
 | --- | --- |
 | Runtime | Python 3 |
-| Build command | `pip install -r requirements.lock` |
+| Build command | `pip install -r requirements.txt` |
 | Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
 | Health check path | `/health` |
 

@@ -1,0 +1,17 @@
+# Security fixes only: one pull request per area when a package we use has a
+# known vulnerability with a fixed release. Nothing merges by itself.
+# A limit of 0 turns off routine version updates; security ones ignore it.
+version: 2
+updates:
+  - package-ecosystem: uv  # requirements.in, compiled by uv to requirements.txt
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    groups:
+      backend-security: { applies-to: security-updates, patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    groups:
+      frontend-security: { applies-to: security-updates, patterns: ["*"] }
