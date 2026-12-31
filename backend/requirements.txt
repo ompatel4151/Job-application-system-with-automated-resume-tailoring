@@ -1,3 +1,8 @@
+# The ranges we accept. Docker and CI install the exact versions in
+# requirements.lock. After editing this file, from backend/:
+#   uv pip compile requirements.txt --universal --python-version 3.11 --generate-hashes -o requirements.lock
+# Add --upgrade to move everything to the newest versions, or
+# --upgrade-package NAME for one, then run the tests.
 fastapi>=0.115
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9
