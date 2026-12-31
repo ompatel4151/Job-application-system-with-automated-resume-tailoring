@@ -172,6 +172,17 @@ def wait_for(check, timeout: float):
     return result
 
 
+def group_deleted() -> bool:
+    """False while a killed worker still counts as a member (up to its session timeout)."""
+    from confluent_kafka import KafkaError, KafkaException
+
+    try:
+        admin().delete_consumer_groups([worker.GROUP])[worker.GROUP].result(10)
+    except KafkaException as exc:
+        return exc.args[0].code() == KafkaError.GROUP_ID_NOT_FOUND
+    return True
+
+
 def reset(applications: int, job_descriptions=("Python, SQL and FastAPI.",)) -> None:
     if engine.url.host not in ("localhost", "127.0.0.1"):
         raise SystemExit("Refusing to run: DATABASE_URL isn't on localhost.")
@@ -192,9 +203,7 @@ def reset(applications: int, job_descriptions=("Python, SQL and FastAPI.",)) -> 
     for future in admin().delete_topics(existing).values() if existing else ():
         future.result(10)
     wait_for(lambda: not set(existing) & set(admin().list_topics(timeout=10).topics), 20)
-    groups = [g.group_id for g in admin().list_consumer_groups().result(10).valid if g.group_id == worker.GROUP]
-    for future in admin().delete_consumer_groups(groups).values() if groups else ():
-        future.result(10)
+    wait_for(group_deleted, 90)
     broker.ensure_topics()
 
 
@@ -285,7 +294,7 @@ def bench_e2e(a) -> None:
             url, auth = f"/api/tailoring-jobs/{resp.json()['job_id']}", resp.request.headers["Authorization"]
             while True:
                 time.sleep(POLL)
-                job = r.http.get(url, headers={"Authorization": auth}).json()
+                job = r.http.get(url, headers={"Authorization": auth}).raise_for_status().json()
                 if job["status"] != "queued":
                     break
             if job["status"] == "succeeded":
@@ -450,7 +459,13 @@ def main():
         c.set_defaults(fn=lambda a: child(a.cmd[1:], getattr(a, "group", "")))
         c.add_argument("--group", default="")
     a = p.parse_args()
+    wall, awake = time.time(), time.perf_counter()
     a.fn(a)
+    # On macOS perf_counter stops while the machine sleeps, so a run that slept
+    # can still look clean.
+    asleep = (time.time() - wall) - (time.perf_counter() - awake)
+    if asleep > 1 and not a.cmd.startswith("_"):
+        raise SystemExit(f"INVALID: the machine slept for {asleep:.0f} s during this run. Discard it.")
 
 
 if __name__ == "__main__":
